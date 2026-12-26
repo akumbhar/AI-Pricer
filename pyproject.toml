@@ -1,0 +1,11 @@
+[project]
+name = "ai-deal-finder"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "ipykernel>=7.4.0",
+    "modal>=1.7.1",
+    "python-dotenv>=1.2.5",
+]
