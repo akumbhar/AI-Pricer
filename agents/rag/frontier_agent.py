@@ -127,6 +127,7 @@ class FrontierAgent:
         :param description: a description of the product
         :return: an estimate of the price
         """
+        self.log(f"Frontier Agent is estimating: {description[:100]!r}")
         documents, prices = self.find_similars(description)
         self.log(f"Frontier Agent is about to call {self.model} with context including {len(documents)} similar products")
         reply = self._call(
