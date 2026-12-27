@@ -93,6 +93,44 @@ class ItemChromaPipeline:
 
         print(f"Saved {self.collection.count():,} vectors to ChromaDB.")
 
+    def _ensure_collection(self):
+        """Loads the persisted collection if it hasn't been set yet."""
+        if self.collection is None:
+            self.collection = self.client.get_collection(name=self.collection_name)
+        return self.collection
+
+    def vector(self, item):
+        """Encodes an item's text into an embedding vector."""
+        return self.encoder.encode(self._get_item_text(item))
+
+    def find_similars(self, item, n_results: int = 5):
+        """Returns (documents, prices) of the n most similar items in the vectorstore."""
+        collection = self._ensure_collection()
+        vec = self.vector(item)
+        results = collection.query(query_embeddings=[vec.astype(float).tolist()], n_results=n_results)
+        documents = results["documents"][0]
+        prices = [m["price"] for m in results["metadatas"][0]]
+        return documents, prices
+
+    @staticmethod
+    def make_context(similars, prices) -> str:
+        """Builds the context block of similar products for an LLM prompt."""
+        message = "For context, here are some other items that might be similar to the item you need to estimate.\n\n"
+        for similar, price in zip(similars, prices):
+            message += f"Potentially related product:\n{similar}\nPrice is ${price:.2f}\n\n"
+        return message
+
+    def messages_for(self, item, similars=None, prices=None):
+        """Builds chat messages asking an LLM to estimate the item's price, with similar items as context."""
+        if similars is None or prices is None:
+            similars, prices = self.find_similars(item)
+        message = (
+            "Estimate the price of this product. Respond with the price, no explanation\n\n"
+            f"{self._get_item_text(item)}\n\n"
+        )
+        message += self.make_context(similars, prices)
+        return [{"role": "user", "content": message}]
+
     def _prepare_tsne_data(self, maximum_datapoints: int = 10_000):
         """Helper method to fetch embeddings, documents, categories, and colors from ChromaDB."""
         if self.collection is None:
